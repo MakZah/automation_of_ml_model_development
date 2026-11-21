@@ -13,5 +13,7 @@ jobs:
       - run: black --check src tests scripts
       - run: flake8 src tests scripts
       - run: pytest -q
-      - name: Validate input data
-        run: python -m src.data.validation tests/fixtures/credit_sample.csv
+      - name: Restore source dataset
+        run: python -m scripts.bootstrap_data
+      - name: Validate input data with Great Expectations
+        run: python -m src.data.gx_validation data/raw/UCI_Credit_Card.csv

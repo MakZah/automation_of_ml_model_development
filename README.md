@@ -29,10 +29,10 @@ python -m src.monitoring.drift --sample-size 100
 ## Устройство
 
 - `data/raw/` — исходные данные под управлением DVC; `data/processed/` — разбиение 80/20 с сохранением доли классов.
-- `src/data/` — проверка Pandera и подготовка; `src/features/` — средние суммы счетов/платежей и максимальная просрочка.
+- `src/data/` — проверка Pandera, валидация Great Expectations в CI и подготовка; `src/features/` — средние суммы счетов/платежей и максимальная просрочка.
 - `src/models/` — Pipeline, GridSearchCV и MLflow; `models/` — сохранённая модель под управлением DVC.
 - `src/api/` — FastAPI; `src/monitoring/` — PSI по LIMIT_BAL и отправка тестовых клиентов в API.
-- `tests/`, `.github/workflows/` — проверки, форматирование и CI; в CI проверяется небольшой включённый в Git пример данных, а не весь датасет.
+- `tests/`, `.github/workflows/` — проверки, форматирование и CI; в CI восстанавливается полный датасет из архива и проверяется набором правил Great Expectations.
 - `dvc.yaml` — стадии prepare и train; `metrics.json` — ROC-AUC, precision, recall и F1 на тесте; `reports/` — графики и EDA.
 
 ## DVC и воспроизводимость

@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from pandera.errors import SchemaErrors
 from sklearn.dummy import DummyClassifier
 from src.api.app import app, load_model
+from src.data.gx_validation import validate_with_gx
 from src.data.validation import TARGET, validate_data
 from src.features.build_features import CreditFeatures
 from src.models.pipeline import create_pipeline
@@ -53,3 +54,9 @@ def test_api_prediction(data, monkeypatch):
     assert 0 <= response.json()["default_probability"] <= 1
     assert TestClient(app).post("/predict", json={}).status_code == 422
     load_model.cache_clear()
+
+
+def test_great_expectations_rejects_invalid_data(data):
+    assert validate_with_gx(data).success
+    data.loc[0, "AGE"] = 150
+    assert not validate_with_gx(data).success
