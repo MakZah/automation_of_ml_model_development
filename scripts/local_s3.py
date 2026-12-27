@@ -30,7 +30,7 @@ def inspect(kind, name):
 def main():
     try:
         import boto3
-        from botocore.exceptions import ClientError, EndpointConnectionError
+        from botocore.exceptions import BotoCoreError, ClientError
     except ImportError as exc:
         raise SystemExit("Install requirements-local-storage.txt first") from exc
 
@@ -97,7 +97,7 @@ def main():
         try:
             client.list_buckets()
             break
-        except (EndpointConnectionError, ClientError):
+        except (BotoCoreError, ClientError):
             if attempt == 44:
                 raise
             time.sleep(2)
