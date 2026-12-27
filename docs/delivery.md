@@ -42,17 +42,21 @@ DAG `airflow/dags/credit_retraining.py` еженедельно проверяе�
 
 ## Локальная демонстрация мониторинга и Airflow
 
-В Docker Desktop локально установлены Prometheus, Grafana, Loki, Promtail и Metrics Server. Kubernetes ServiceMonitor собирает метрики обеих реплик API; правила Prometheus видны в интерфейсе. Доставка тестового события до Alertmanager проверена. В текущей конфигурации Alertmanager использует приёмник `null`: отправка сообщений наружу не настроена. Grafana содержит панель `Credit scoring API` и источники Prometheus и Loki. Запрос логов Loki через Grafana проверен; встроенная проверка состояния Loki в этой версии Grafana выдаёт ошибку из-за несовместимости проверочного запроса со старой версией Loki. Логи и состояние мониторинга в этой учебной установке не настроены на постоянное хранение.
+В Docker Desktop локально установлены Prometheus, Grafana, Loki, Promtail и Metrics Server. Kubernetes ServiceMonitor собирает метрики обеих реплик API; правила Prometheus видны в интерфейсе. Promtail считает строки API, содержащие `error` без учёта регистра; правило `CreditAPIErrorLog` создаёт алерт и передаёт его в Alertmanager. Такое правило ищет текст и может давать ложные срабатывания; для эксплуатации стоит перейти на структурированные уровни логирования и уточнить пороги. В локальной демонстрации Alertmanager отправляет события в приёмник внутри кластера, который записывает названия, важность и статус алертов в журнал контейнера. Внешняя отправка не настроена. Grafana содержит панель `Credit scoring API` с метриками запросов, готовых реплик, CPU и ошибок в логах, а также источники Prometheus и Loki. Запрос логов Loki через Grafana проверен; встроенная проверка состояния Loki в этой версии Grafana выдаёт ошибку из-за несовместимости проверочного запроса со старой версией Loki. Логи и состояние мониторинга в этой учебной установке не настроены на постоянное хранение.
 
 Для установки мониторинга в выбранный Kubernetes-контекст нужны Terraform, Helm provider, доступ к Helm-репозиториям и kubeconfig. Например, из корня проекта в PowerShell:
 
 ```powershell
+# Образ credit-scoring-api:local должен быть доступен узлам кластера.
+kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f deployment/monitoring/local-alert-receiver.yaml
 terraform -chdir=infrastructure/monitoring init
-terraform -chdir=infrastructure/monitoring apply -var "kubeconfig_path=$HOME/.kube/config"
+terraform -chdir=infrastructure/monitoring apply -var "kubeconfig_path=$HOME/.kube/config" -var "local_alert_webhook_url=http://credit-local-alert-receiver.monitoring.svc:8080/alerts"
 kubectl apply -k deployment/kubernetes
+kubectl -n monitoring logs deployment/credit-local-alert-receiver --tail=50
 ```
 
-Применяйте команды только к проверенному контексту `kubectl config current-context`. Доступ к Helm-репозиториям и Docker Hub может зависеть от сети и VPN.
+Применяйте команды только к проверенному контексту `kubectl config current-context`. При каждом последующем Terraform apply для сохранения локального приёмника передавайте ту же переменную `local_alert_webhook_url`; без неё используется приёмник `null`. Значение переменной записывается в Terraform state, поэтому не передавайте через неё секретные URL. Локальный приёмник предназначен только для демонстрации, использует внутренний HTTP без аутентификации и не заменяет защищённую доставку оповещений. Доступ к Helm-репозиториям и Docker Hub может зависеть от сети и VPN.
 
 Для доступа к Grafana в отдельном терминале:
 
@@ -85,6 +89,6 @@ Metrics Server проверен на локальном Docker Desktop: `kubectl
 
 ## Границы проверки
 
-- Работающие мониторинг и Airflow проверены локально. Алерты по логам и внешние каналы Alertmanager не настроены; нужны отдельные правила и получатель.
+- Работающие мониторинг и Airflow проверены локально. Алерты по метрикам и логам настроены, но внешние каналы Alertmanager не настроены: для реальных уведомлений необходим получатель.
 - Облачные ресурсы, staging/production и конфигурация NetworkPolicy на CNI с её поддержкой не проверены.
 - A/B-маршрутизация реализована, но не проведён эксперимент с реальными клиентами и подтверждёнными исходами. Нет результатов реальных production-тестов, облачных CPU/GPU-инстансов и проверки безопасности развёрнутой системы.

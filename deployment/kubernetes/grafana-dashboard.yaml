@@ -10,7 +10,7 @@ data:
       "uid": "credit-scoring",
       "title": "Credit scoring API",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 2,
       "timezone": "browser",
       "panels": [
         {
@@ -60,6 +60,57 @@ data:
           "targets": [
             {
               "expr": "histogram_quantile(0.95, sum by (le) (rate(credit_api_request_seconds_bucket[5m])))",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Ready API replicas",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+          },
+          "targets": [
+            {
+              "expr": "kube_deployment_status_replicas_available{namespace=\"credit-scoring\",deployment=\"credit-scoring-api\"}",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "API error log entries (5m)",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 16
+          },
+          "targets": [
+            {
+              "expr": "sum(increase(promtail_custom_credit_api_error_logs[5m]))",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "API CPU cores",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 16
+          },
+          "targets": [
+            {
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"credit-scoring\",container=\"api\"}[5m]))",
               "refId": "A"
             }
           ]

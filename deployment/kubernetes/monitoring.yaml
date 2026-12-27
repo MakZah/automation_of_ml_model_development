@@ -37,3 +37,11 @@ spec:
             severity: critical
           annotations:
             summary: No ready scoring replicas
+        - alert: CreditAPIErrorLog
+          expr: sum((increase(promtail_custom_credit_api_error_logs[5m]) > 0) or (promtail_custom_credit_api_error_logs unless promtail_custom_credit_api_error_logs offset 5m)) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: API logs contain an error
+            description: Promtail observed an API log line containing error in the last five minutes.
