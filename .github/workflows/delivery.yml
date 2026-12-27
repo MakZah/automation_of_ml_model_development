@@ -37,7 +37,7 @@ jobs:
           curl --fail-with-body -sS -H 'Content-Type: application/json' --data @/tmp/credit-request.json http://127.0.0.1:8000/predict
           docker stop credit-api-test
       - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: credit-scoring-api:ci
           format: table
