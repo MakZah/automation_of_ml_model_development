@@ -17,3 +17,19 @@ jobs:
         run: python -m scripts.bootstrap_data
       - name: Validate input data with Great Expectations
         run: python -m src.data.gx_validation data/raw/UCI_Credit_Card.csv
+  local-remote-state:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - run: pip install -r requirements-local-storage.txt
+      - name: Start local S3-compatible storage
+        run: python -m scripts.local_s3
+      - name: Write and recover Terraform state
+        run: python -m scripts.verify_local_state

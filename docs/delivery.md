@@ -28,6 +28,24 @@ docker run --rm -p 8000:8000 -e MODEL_ENGINE=onnx credit-scoring-api:local
 
 Для remote state заранее создайте отдельный приватный versioned bucket. Скопируйте `backend.hcl.example`, задайте имя bucket и путь, настройте credentials вне репозитория и выполните `terraform init -backend-config=backend.hcl`. Не используйте создаваемый основным модулем bucket как несуществующий backend при первоначальной инициализации. Не коммитьте `.tfvars`, `.tfstate`, kubeconfig и секреты.
 
+### Бесплатная локальная демонстрация S3 backend
+
+Вместо облачного бакета можно проверить механику S3 backend на локальном SeaweedFS. Для демонстрации требуется Docker, Terraform 1.10 или новее и зависимости из `requirements-local-storage.txt`. Сервер запускается только с опубликованным на `127.0.0.1:18333` портом; данные находятся в Docker volume `credit-scoring-s3-data`. Локальные ключи создаются в игнорируемом Git файле `local/s3/credentials.json`, не отправляйте его в репозиторий. Используется закреплённый тестовый образ SeaweedFS; такая установка не является отказоустойчивым облачным хранилищем.
+
+```powershell
+pip install -r requirements-local-storage.txt
+python -m scripts.local_s3
+$localS3 = Get-Content local/s3/credentials.json -Raw | ConvertFrom-Json
+$env:AWS_ACCESS_KEY_ID = $localS3.access
+$env:AWS_SECRET_ACCESS_KEY = $localS3.secret
+$env:AWS_EC2_METADATA_DISABLED = "true"
+terraform -chdir=infrastructure/local-state init -backend-config=backend.hcl.example
+terraform -chdir=infrastructure/local-state apply
+terraform -chdir=infrastructure/local-state plan
+```
+
+Это отдельный безопасный пример с ресурсом `terraform_data`, он не изменяет конфигурацию Yandex Cloud. В локальном тесте включено версионирование бакета и S3 lockfile: состояние было записано, а после перезапуска контейнера прочитано из другого каталога Terraform. Без подписи запрос к бакету получил HTTP 403. GitHub Actions также поднимает временный S3-совместимый сервер и проверяет запись и чтение состояния из независимого каталога. Docker volume и файл ключей необходимо сохранять и резервировать самостоятельно; удаление volume удалит хранимое состояние. Команда устанавливает AWS-переменные только в текущем терминале. Сервер не предназначен для доступа из недоверенной сети или промышленной эксплуатации.
+
 `infrastructure/monitoring` устанавливает kube-prometheus-stack и Loki с Promtail через Helm. Настройте доступ к кластеру и чартам, хранение и срок жизни логов, Grafana credentials, Alertmanager receivers и правила сети. Требуются Metrics Server и ingress-nginx. После установки CRD Prometheus можно применять `kubectl apply -k deployment/kubernetes`. Метрики, алерты и конфигурация dashboard находятся в Kubernetes-манифестах. Настройки требуют проверки в реальном кластере.
 
 ## CI/CD
