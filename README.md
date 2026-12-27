@@ -7,7 +7,7 @@
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-delivery.txt
 # Восстановление исходного CSV из включённого архива после git clone:
 python -m scripts.bootstrap_data
 dvc repro
@@ -48,3 +48,7 @@ PSI сравнивает распределение кредитного лим�
 Файлы EDA и ROC-кривая создаются в `reports/`; для просмотра экспериментов запустите MLflow UI. Результаты зависят от установленных версий библиотек.
 
 Отчёт EDA и иллюстрации ROC и распределения доступны в `docs/` и включены в Git. Сценарий защиты — в `docs/defense.md`.
+
+## Доставка и развёртывание
+
+Нейросеть с ONNX, API, Docker, Kubernetes, Terraform, мониторинг и Airflow описаны в [docs/delivery.md](docs/delivery.md). Измерения CPU и ограничения — в [docs/benchmark.md](docs/benchmark.md). Облачная инфраструктура не развёрнута и не протестирована; GPU проверена локально через DirectML.

@@ -1,0 +1,6 @@
+-r requirements.txt
+onnx>=1.16,<2
+onnxruntime>=1.19,<2
+skl2onnx>=1.17,<2
+evidently==0.4.40
+prometheus-client>=0.20,<1

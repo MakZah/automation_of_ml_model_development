@@ -1,0 +1,10 @@
+FROM python:3.12-slim AS builder
+WORKDIR /build
+COPY requirements.txt requirements-delivery.txt ./
+RUN pip install --no-cache-dir --prefix=/install -r requirements-delivery.txt
+
+FROM python:3.12-slim AS trainer
+WORKDIR /app
+COPY --from=builder /install /usr/local
+COPY . .
+CMD ["python", "-m", "src.models.neural_export"]

@@ -1,0 +1,39 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: credit-scoring-api
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: credit-scoring-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: credit-scoring-alerts
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: credit-scoring
+      rules:
+        - alert: CreditAPIHighErrorRate
+          expr: sum(rate(credit_api_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(credit_api_requests_total[5m])), 0.001) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: API 5xx exceeds 5% for five minutes
+        - alert: CreditAPINotReady
+          expr: kube_deployment_status_replicas_available{namespace="credit-scoring",deployment="credit-scoring-api"} < 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: No ready scoring replicas

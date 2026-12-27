@@ -57,3 +57,32 @@ stages:
       hash: md5
       md5: 78e63645ee7d1b82e50c3a541b3b84ce
       size: 5818
+  train_neural:
+    cmd: python -m src.models.neural_export
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 6b3cd9beb9352a23f8ada370266abb5a
+      size: 546071
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 42d8dfe9b8f746176900ed176a64256c
+      size: 2182456
+    - path: src/features/build_features.py
+      hash: md5
+      md5: b1b9a54087f860f375db2634af4bec3e
+      size: 645
+    - path: src/models/neural_export.py
+      hash: md5
+      md5: c83fbd29ebde88922dd62394e3f72723
+      size: 4688
+    - path: src/models/pipeline.py
+      hash: md5
+      md5: e9a1d2803a67836a8140471149489bb2
+      size: 1255
+    outs:
+    - path: models/neural
+      hash: md5
+      md5: aa29d17b40519920851fc7fe5d99e37b.dir
+      size: 147162
+      nfiles: 4

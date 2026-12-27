@@ -7,3 +7,9 @@ mlartifacts/
 UCI_Credit_Card.csv
 reports/
 .ipynb_checkpoints/
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

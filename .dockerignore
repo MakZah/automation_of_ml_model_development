@@ -6,3 +6,10 @@ mlartifacts
 __pycache__
 .pytest_cache
 UCI_Credit_Card.csv
+
+.dvc/config.local
+.terraform
+*.tfvars
+*.tfstate
+*.tfstate.*
+reports

@@ -9,9 +9,9 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: pip install -r requirements.txt
-      - run: black --check src tests scripts
-      - run: flake8 src tests scripts
+      - run: pip install -r requirements-delivery.txt
+      - run: black --check src tests scripts airflow
+      - run: flake8 src tests scripts airflow
       - run: pytest -q
       - name: Restore source dataset
         run: python -m scripts.bootstrap_data

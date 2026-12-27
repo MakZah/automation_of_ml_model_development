@@ -1,0 +1,32 @@
+{
+  "max_abs_difference": 3.3125835774416856e-07,
+  "rows": 6000,
+  "batch_size": 256,
+  "note": "Classifier inference only, CPU; preprocessing and API overhead excluded.",
+  "providers_available": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "sklearn": {
+    "roc_auc": 0.7682763187197825,
+    "f1": 0.46529814271749753,
+    "bytes": 118154,
+    "median_ms": 0.68985007237643,
+    "p95_ms": 2.953215024899691
+  },
+  "onnx": {
+    "roc_auc": 0.7682761574573166,
+    "f1": 0.46529814271749753,
+    "bytes": 19336,
+    "median_ms": 0.09899993892759085,
+    "p95_ms": 0.10813494445756076
+  },
+  "onnx_int8": {
+    "roc_auc": 0.7653818187213144,
+    "f1": 0.4587603709126403,
+    "bytes": 8794,
+    "median_ms": 0.14680007006973028,
+    "p95_ms": 0.1623400719836354
+  },
+  "quantized_max_abs_difference": 0.16623148322105408
+}

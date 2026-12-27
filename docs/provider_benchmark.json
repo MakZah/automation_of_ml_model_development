@@ -1,0 +1,23 @@
+{
+  "runtime_version": "1.24.4",
+  "requested_provider": "DmlExecutionProvider",
+  "session_providers": [
+    "DmlExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "batch_size": 256,
+  "repeats": 30,
+  "cpu": {
+    "median_ms": 0.1169499009847641,
+    "p95_ms": 0.1314948895014822
+  },
+  "accelerated": {
+    "median_ms": 1.1037499643862247,
+    "p95_ms": 1.9189899321645498
+  },
+  "max_abs_difference": 1.1920928955078125e-07,
+  "observed_node_providers": [
+    "CPUExecutionProvider",
+    "DmlExecutionProvider"
+  ]
+}

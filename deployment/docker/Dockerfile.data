@@ -1,0 +1,9 @@
+FROM python:3.12-slim AS dvc
+WORKDIR /app
+RUN pip install --no-cache-dir "dvc[s3]>=3.50,<4"
+COPY .dvc .dvc
+COPY dvc.yaml dvc.lock ./
+COPY data/raw/UCI_Credit_Card.csv.dvc data/raw/UCI_Credit_Card.csv.dvc
+# Configure a DVC remote at build time with BuildKit secrets and dvc pull;
+# credentials must never be embedded in the resulting image.
+CMD ["dvc", "status"]

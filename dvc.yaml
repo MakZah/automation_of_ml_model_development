@@ -21,3 +21,13 @@ stages:
     metrics:
       - metrics.json:
           cache: false
+  train_neural:
+    cmd: python -m src.models.neural_export
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/models/neural_export.py
+      - src/models/pipeline.py
+      - src/features/build_features.py
+    outs:
+      - models/neural

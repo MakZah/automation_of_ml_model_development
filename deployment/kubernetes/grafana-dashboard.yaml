@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: credit-grafana-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  credit-scoring.json: |
+    {
+      "uid": "credit-scoring",
+      "title": "Credit scoring API",
+      "schemaVersion": 39,
+      "version": 1,
+      "timezone": "browser",
+      "panels": [
+        {
+          "id": 1,
+          "title": "Request rate",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "sum(rate(credit_api_requests_total[5m]))",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "5xx rate",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "sum(rate(credit_api_requests_total{status=~\"5..\"}[5m]))",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Request p95 seconds",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+          },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(credit_api_request_seconds_bucket[5m])))",
+              "refId": "A"
+            }
+          ]
+        }
+      ]
+    }

@@ -1,0 +1,108 @@
+name: Delivery
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-test-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements-delivery.txt
+      - name: Restore and train models
+        run: |
+          python -m scripts.bootstrap_data
+          dvc repro
+      - name: Build backend and frontend
+        run: |
+          docker build -t credit-scoring-api:ci .
+          docker build -f deployment/docker/Dockerfile.frontend -t credit-scoring-frontend:ci .
+      - name: Test ONNX API in container
+        run: |
+          docker run -d --rm --name credit-api-test -e MODEL_ENGINE=onnx -p 127.0.0.1:8000:8000 credit-scoring-api:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health/ready && break; sleep 2; done
+          python scripts/make_api_example.py > /tmp/credit-request.json
+          curl --fail-with-body -sS -H 'Content-Type: application/json' --data @/tmp/credit-request.json http://127.0.0.1:8000/predict
+          docker stop credit-api-test
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: credit-scoring-api:ci
+          format: table
+          exit-code: '1'
+          severity: CRITICAL
+          ignore-unfixed: true
+      - name: Authenticate to GHCR
+        if: github.event_name == 'push' && vars.ENABLE_IMAGE_PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish versioned images
+        if: github.event_name == 'push' && vars.ENABLE_IMAGE_PUBLISH == 'true'
+        run: |
+          REPO="${GITHUB_REPOSITORY,,}"
+          docker tag credit-scoring-api:ci "ghcr.io/$REPO/api:$GITHUB_SHA"
+          docker tag credit-scoring-frontend:ci "ghcr.io/$REPO/frontend:$GITHUB_SHA"
+          docker push "ghcr.io/$REPO/api:$GITHUB_SHA"
+          docker push "ghcr.io/$REPO/frontend:$GITHUB_SHA"
+  deploy-staging:
+    if: github.event_name == 'push' && vars.ENABLE_IMAGE_PUBLISH == 'true' && vars.ENABLE_DEPLOY == 'true'
+    needs: build-test-scan
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy and check rollout
+        env:
+          KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG_BASE64 }}
+        run: |
+          test -n "$KUBECONFIG_BASE64"
+          mkdir -p "$HOME/.kube"
+          echo "$KUBECONFIG_BASE64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          REPO="${GITHUB_REPOSITORY,,}"
+          cd deployment/kubernetes
+          kubectl kustomize . > "$RUNNER_TEMP/credit-manifests.yaml"
+          sed -i "s|credit-scoring-api:local|ghcr.io/$REPO/api:$GITHUB_SHA|g; s|credit-scoring-frontend:local|ghcr.io/$REPO/frontend:$GITHUB_SHA|g" "$RUNNER_TEMP/credit-manifests.yaml"
+          kubectl apply -f "$RUNNER_TEMP/credit-manifests.yaml"
+          kubectl -n credit-scoring rollout status deployment/credit-scoring-api --timeout=180s || { kubectl -n credit-scoring rollout undo deployment/credit-scoring-api; exit 1; }
+          kubectl -n credit-scoring rollout status deployment/credit-scoring-frontend --timeout=180s
+      - name: Monitor deployment health
+        run: kubectl -n credit-scoring get pods,deployments,hpa
+  deploy-production:
+    if: github.event_name == 'push' && vars.ENABLE_IMAGE_PUBLISH == 'true' && vars.ENABLE_DEPLOY == 'true'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy and check rollout
+        env:
+          KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG_BASE64 }}
+        run: |
+          test -n "$KUBECONFIG_BASE64"
+          mkdir -p "$HOME/.kube"
+          echo "$KUBECONFIG_BASE64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          REPO="${GITHUB_REPOSITORY,,}"
+          kubectl kustomize deployment/kubernetes > "$RUNNER_TEMP/credit-manifests.yaml"
+          sed -i "s|credit-scoring-api:local|ghcr.io/$REPO/api:$GITHUB_SHA|g; s|credit-scoring-frontend:local|ghcr.io/$REPO/frontend:$GITHUB_SHA|g" "$RUNNER_TEMP/credit-manifests.yaml"
+          kubectl apply -f "$RUNNER_TEMP/credit-manifests.yaml"
+          kubectl -n credit-scoring rollout status deployment/credit-scoring-api --timeout=180s || { kubectl -n credit-scoring rollout undo deployment/credit-scoring-api; exit 1; }
+          kubectl -n credit-scoring rollout status deployment/credit-scoring-frontend --timeout=180s
+      - name: Monitor deployment health
+        run: kubectl -n credit-scoring get pods,deployments,hpa

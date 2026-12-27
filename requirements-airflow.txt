@@ -1,0 +1,2 @@
+# Install in the official Apache Airflow image on Linux, using matching constraints.
+apache-airflow==2.10.5
