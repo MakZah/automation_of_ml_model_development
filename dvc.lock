@@ -81,8 +81,15 @@ stages:
       md5: e9a1d2803a67836a8140471149489bb2
       size: 1255
     outs:
-    - path: models/neural
+    - path: models/neural/neural.onnx
       hash: md5
-      md5: aa29d17b40519920851fc7fe5d99e37b.dir
-      size: 147162
-      nfiles: 4
+      md5: 11cfd9545226e3da424268c5b2aa30f9
+      size: 19336
+    - path: models/neural/neural_int8.onnx
+      hash: md5
+      md5: c45f785ff373634f754ff98169a486e2
+      size: 8794
+    - path: models/neural/neural_pipeline.pkl
+      hash: md5
+      md5: 1f9fa3f9f1de62efd7aabd1d1f47a55b
+      size: 118154

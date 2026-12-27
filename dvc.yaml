@@ -30,4 +30,6 @@ stages:
       - src/models/pipeline.py
       - src/features/build_features.py
     outs:
-      - models/neural
+      - models/neural/neural_pipeline.pkl
+      - models/neural/neural.onnx
+      - models/neural/neural_int8.onnx

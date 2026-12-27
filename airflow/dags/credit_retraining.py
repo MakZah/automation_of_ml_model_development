@@ -35,7 +35,8 @@ def check_drift(**context):
     is_new = not marker.exists() or marker.read_text(encoding="utf-8") != digest
     forced = bool((context["dag_run"].conf or {}).get("force", False))
     context["ti"].xcom_push(key="data_hash", value=digest)
-    if is_new and (drift or forced):
+    print(f"Incoming batch: new={is_new}, data_drift={drift}, forced={forced}")
+    if is_new or forced:
         return "retrain"
     return "skip_retrain"
 
@@ -48,7 +49,7 @@ def retrain(**context):
     train = pd.read_csv(PROJECT_ROOT / "data/processed/train.csv")
     test = pd.read_csv(PROJECT_ROOT / "data/processed/test.csv")
     # Reject overlap with holdout before using newly labelled records for training.
-    common = [c for c in test.columns if c in incoming.columns]
+    common = [c for c in test.columns if c in incoming.columns and c != TARGET]
     test_hash = set(pd.util.hash_pandas_object(test[common], index=False))
     incoming_hash = pd.util.hash_pandas_object(incoming[common], index=False)
     if incoming_hash.isin(test_hash).any():
@@ -64,9 +65,13 @@ def retrain(**context):
         test.to_csv(work / "data/processed/test.csv", index=False)
         env = os.environ.copy()
         env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-        subprocess.run([sys.executable, "-m", "src.models.train"], cwd=work, env=env, check=True)
-        shutil.copy2(work / "models/credit_default_model.pkl", destination / "model.pkl")
-        shutil.copy2(work / "metrics.json", destination / "metrics.json")
+        subprocess.run(
+            [sys.executable, "-m", "src.models.neural_export", "--repeats", "3"],
+            cwd=work,
+            env=env,
+            check=True,
+        )
+        shutil.copytree(work / "models/neural", destination, dirs_exist_ok=True)
     context["ti"].xcom_push(key="candidate_dir", value=str(destination))
     print(f"Candidate written to {destination}; target column: {TARGET}")
 
@@ -74,10 +79,20 @@ def retrain(**context):
 def validate_candidate(**context):
     ti = context["ti"]
     candidate = Path(ti.xcom_pull(task_ids="retrain", key="candidate_dir"))
-    metrics = json.loads((candidate / "metrics.json").read_text(encoding="utf-8"))
-    baseline = json.loads((PROJECT_ROOT / "metrics.json").read_text(encoding="utf-8"))
-    if metrics["roc_auc"] < baseline["roc_auc"] - 0.02:
-        raise ValueError(f"Candidate ROC-AUC below quality gate: {metrics['roc_auc']}")
+    metrics = json.loads((candidate / "benchmark.json").read_text(encoding="utf-8"))
+    import joblib
+    import pandas as pd
+    from sklearn.metrics import roc_auc_score
+    from src.data.validation import TARGET
+
+    holdout = pd.read_csv(PROJECT_ROOT / "data/processed/test.csv")
+    baseline = joblib.load(PROJECT_ROOT / "models/neural/neural_pipeline.pkl")
+    baseline_auc = roc_auc_score(
+        holdout[TARGET], baseline.predict_proba(holdout.drop(columns=TARGET))[:, 1]
+    )
+    candidate_auc = metrics["onnx"]["roc_auc"]
+    if candidate_auc < baseline_auc - 0.02:
+        raise ValueError(f"Candidate ROC-AUC below quality gate: {candidate_auc}")
     (PROJECT_ROOT / "models/last_candidate_data.sha256").write_text(
         ti.xcom_pull(task_ids="check_drift", key="data_hash"), encoding="utf-8"
     )
