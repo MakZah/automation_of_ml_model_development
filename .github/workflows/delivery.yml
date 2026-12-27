@@ -44,6 +44,16 @@ jobs:
           exit-code: '1'
           severity: CRITICAL
           ignore-unfixed: true
+      - name: Create an isolated Kubernetes cluster
+        uses: helm/kind-action@a1b0e391336a6ee6713a0583f8c6240d70863de3 # v1.12.0
+        with:
+          cluster_name: credit-ci
+      - name: Test staging and production delivery locally
+        run: |
+          docker tag credit-scoring-api:ci credit-scoring-api:local
+          docker tag credit-scoring-frontend:ci credit-scoring-frontend:local
+          kind load docker-image --name credit-ci credit-scoring-api:local credit-scoring-frontend:local
+          python -m scripts.deployment_smoke --context kind-credit-ci
       - name: Authenticate to GHCR
         if: github.event_name == 'push' && vars.ENABLE_IMAGE_PUBLISH == 'true'
         uses: docker/login-action@v3

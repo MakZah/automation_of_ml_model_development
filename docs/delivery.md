@@ -32,7 +32,15 @@ docker run --rm -p 8000:8000 -e MODEL_ENGINE=onnx credit-scoring-api:local
 
 ## CI/CD
 
-`ci.yml` выполняет lint, тесты и Great Expectations. `delivery.yml` собирает frontend и backend, проверяет ONNX API и запускает Trivy. По умолчанию публикация образов и deploy выключены. Для включения публикации задайте repository variable `ENABLE_IMAGE_PUBLISH=true`; для deploy дополнительно `ENABLE_DEPLOY=true` и environments `staging` и `production` с отдельными secret `KUBECONFIG_BASE64`. Также необходимы права GHCR, доступ к образам, DNS/TLS и защищённое согласование production. Доставка в реальные окружения не проверена.
+`ci.yml` выполняет lint, тесты и Great Expectations. `delivery.yml` собирает frontend и backend, проверяет ONNX API и запускает Trivy. После этого в одноразовом kind-кластере GitHub Actions последовательно создаются отдельные временные пространства имён staging и production: для каждого проверяются rollout, готовность API и ответ `/predict`. Это демонстрация доставки в изолированных тестовых окружениях, не постоянные staging/production-сервисы. По умолчанию публикация образов и deploy выключены. Для включения публикации задайте repository variable `ENABLE_IMAGE_PUBLISH=true`; для deploy дополнительно `ENABLE_DEPLOY=true` и environments `staging` и `production` с отдельными secret `KUBECONFIG_BASE64`. Также необходимы права GHCR, доступ к образам, DNS/TLS и защищённое согласование production. Доставка в реальные окружения не проверена.
+
+Локально эту же проверку можно запустить после сборки и загрузки образов `credit-scoring-api:local` и `credit-scoring-frontend:local` в Docker Desktop Kubernetes:
+
+```powershell
+python -m scripts.deployment_smoke --context docker-desktop
+```
+
+Сценарий создаёт временные пространства имён со случайными именами и удаляет только их после проверки. Для экономии ресурсов в демонстрации используется одна реплика каждого компонента, а HPA в этих временных пространствах отключается. Основное пространство имён не изменяется.
 
 ## Переобучение
 
@@ -90,5 +98,5 @@ Metrics Server проверен на локальном Docker Desktop: `kubectl
 ## Границы проверки
 
 - Работающие мониторинг и Airflow проверены локально. Алерты по метрикам и логам настроены, но внешние каналы Alertmanager не настроены: для реальных уведомлений необходим получатель.
-- Облачные ресурсы, staging/production и конфигурация NetworkPolicy на CNI с её поддержкой не проверены.
+- Облачные ресурсы, постоянные staging/production-сервисы и конфигурация NetworkPolicy на CNI с её поддержкой не проверены. Изолированная локальная демонстрация staging и production выполнена; автоматическая проверка в CI запускается в одноразовом кластере.
 - A/B-маршрутизация реализована, но не проведён эксперимент с реальными клиентами и подтверждёнными исходами. Нет результатов реальных production-тестов, облачных CPU/GPU-инстансов и проверки безопасности развёрнутой системы.
