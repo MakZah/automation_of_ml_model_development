@@ -1,0 +1,25 @@
+services:
+  airflow:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.airflow
+    image: credit-scoring-airflow:local
+    container_name: credit-scoring-airflow
+    command: standalone
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/credit-scoring/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      CREDIT_PROJECT_ROOT: /opt/credit-scoring
+      PYTHONPATH: /opt/credit-scoring
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - airflow-home:/opt/airflow
+      - ../../local/airflow/project:/opt/credit-scoring
+volumes:
+  airflow-home:
+    name: credit-scoring-airflow-home

@@ -13,3 +13,4 @@ UCI_Credit_Card.csv
 *.tfstate
 *.tfstate.*
 reports
+local/

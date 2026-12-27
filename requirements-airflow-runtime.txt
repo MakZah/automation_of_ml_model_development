@@ -1,0 +1,12 @@
+# Versions used for the isolated local Airflow demonstration.
+numpy==1.26.4
+pandas==2.1.4
+scikit-learn==1.6.1
+pandera[pandas]==0.24.0
+onnx==1.19.1
+onnxruntime==1.24.4
+skl2onnx==1.21.0
+evidently==0.4.40
+joblib==1.6.0
+cryptography<45
+cffi<2

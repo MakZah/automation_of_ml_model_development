@@ -8,6 +8,9 @@ resource "helm_release" "prometheus" {
   name             = "monitoring"
   repository       = "https://prometheus-community.github.io/helm-charts"
   chart            = "kube-prometheus-stack"
+  version          = "96.11.0"
+  timeout          = 900
+  depends_on       = [helm_release.loki]
   namespace        = var.namespace
   create_namespace = true
   wait             = true
@@ -36,6 +39,8 @@ resource "helm_release" "loki" {
   name             = "loki"
   repository       = "https://grafana.github.io/helm-charts"
   chart            = "loki-stack"
+  version          = "2.10.3"
+  timeout          = 900
   namespace        = var.namespace
   create_namespace = true
   set {
@@ -44,6 +49,10 @@ resource "helm_release" "loki" {
   }
   set {
     name  = "grafana.enabled"
+    value = "false"
+  }
+  set {
+    name  = "grafana.sidecar.datasources.enabled"
     value = "false"
   }
 }

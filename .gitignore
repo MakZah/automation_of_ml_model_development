@@ -13,3 +13,5 @@ reports/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+local/

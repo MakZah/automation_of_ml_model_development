@@ -36,13 +36,55 @@ docker run --rm -p 8000:8000 -e MODEL_ENGINE=onnx credit-scoring-api:local
 
 ## Переобучение
 
-DAG `airflow/dags/credit_retraining.py` еженедельно проверяет новые данные и дрифт, при новых данных или принудительном запуске обучает кандидата ONNX и проверяет ROC-AUC относительно действующей нейросети. Для запуска нужны Linux Airflow 2.10.5, общая файловая система, зависимости проекта и переменные `CREDIT_PROJECT_ROOT` и `CREDIT_CURRENT_DATA`. Данные должны содержать истинные метки и не пересекаться с holdout. Кандидат сохраняется отдельно и не заменяет обслуживаемую модель автоматически. В работающем Airflow DAG ещё не проверялся.
+DAG `airflow/dags/credit_retraining.py` еженедельно проверяет новые данные и дрифт, при новых данных или принудительном запуске обучает кандидата ONNX и проверяет ROC-AUC относительно действующей нейросети. Для запуска нужны Linux Airflow 2.10.5, общая файловая система, зависимости проекта и переменные `CREDIT_PROJECT_ROOT` и `CREDIT_CURRENT_DATA`. Данные должны содержать истинные метки и не пересекаться с holdout. Кандидат сохраняется отдельно и не заменяет обслуживаемую модель автоматически. DAG проверен в локальном контейнере Airflow на изолированной копии проекта: первая проверка запустила обучение и валидацию кандидата, повторная пропустила обучение для уже обработанного набора. Пример входящих строк синтетический; кандидат автоматически не развёртывается.
 
 [Результаты CPU и ограничения бенчмарка](benchmark.md). [Порядок реагирования](runbook.md).
 
+## Локальная демонстрация мониторинга и Airflow
+
+В Docker Desktop локально установлены Prometheus, Grafana, Loki, Promtail и Metrics Server. Kubernetes ServiceMonitor собирает метрики обеих реплик API; правила Prometheus видны в интерфейсе. Доставка тестового события до Alertmanager проверена. В текущей конфигурации Alertmanager использует приёмник `null`: отправка сообщений наружу не настроена. Grafana содержит панель `Credit scoring API` и источники Prometheus и Loki. Запрос логов Loki через Grafana проверен; встроенная проверка состояния Loki в этой версии Grafana выдаёт ошибку из-за несовместимости проверочного запроса со старой версией Loki. Логи и состояние мониторинга в этой учебной установке не настроены на постоянное хранение.
+
+Для установки мониторинга в выбранный Kubernetes-контекст нужны Terraform, Helm provider, доступ к Helm-репозиториям и kubeconfig. Например, из корня проекта в PowerShell:
+
+```powershell
+terraform -chdir=infrastructure/monitoring init
+terraform -chdir=infrastructure/monitoring apply -var "kubeconfig_path=$HOME/.kube/config"
+kubectl apply -k deployment/kubernetes
+```
+
+Применяйте команды только к проверенному контексту `kubectl config current-context`. Доступ к Helm-репозиториям и Docker Hub может зависеть от сети и VPN.
+
+Для доступа к Grafana в отдельном терминале:
+
+```powershell
+kubectl -n monitoring port-forward service/monitoring-grafana 13000:80
+```
+
+Откройте http://127.0.0.1:13000, пользователь `admin`. Пароль можно посмотреть локально, не публикуя его:
+
+```powershell
+$grafanaPassword = kubectl -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}'
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($grafanaPassword))
+```
+
+Для запуска Airflow необходимы Docker, обработанные данные и обученная нейросеть (`dvc repro`). Скрипт создаёт изолированную копию данных и модели в игнорируемом Git каталоге `local/`; он не перезаписывает существующую копию. Входящие данные демонстрационные, на основе обучающих строк, с изменённым лимитом.
+
+```powershell
+python -m scripts.prepare_airflow_local
+# Если контейнер с таким именем уже запущен, сначала остановите и удалите только его:
+# docker stop credit-scoring-airflow
+# docker rm credit-scoring-airflow
+docker compose -f deployment/docker/compose.airflow.yaml up -d --build
+docker exec credit-scoring-airflow airflow dags list-import-errors -o json
+docker exec credit-scoring-airflow airflow dags test credit_scoring_retraining 2026-01-01
+```
+
+Интерфейс Airflow доступен на http://127.0.0.1:18080, пользователь `admin`; пароль хранится в локальном Docker volume и выводится командой `docker exec credit-scoring-airflow cat /opt/airflow/standalone_admin_password.txt`. DAG по умолчанию приостановлен. Для корректного повторного запуска после изменений исходного кода обновите изолированную копию, сохранив нужные вам результаты предыдущих запусков.
+
+Metrics Server проверен на локальном Docker Desktop: `kubectl top nodes` и HPA получают значения. На этом кластере проверка TLS настроена с использованием локального корневого сертификата kubelet и имени узла; после пересоздания кластера IP и сертификат могут измениться, и эту настройку потребуется повторить. Фактическое увеличение числа реплик под нагрузкой не проверялось.
+
 ## Границы проверки
 
-- В локальном Kubernetes проверены две реплики API и frontend и ответ ONNX API через Service. Metrics Server отсутствует, поэтому работа HPA не подтверждена; конфигурация NetworkPolicy не проверена на CNI с её поддержкой.
-- В Kubernetes пока не установлены Prometheus, Grafana и Loki; шаблоны подготовлены и Terraform проверен синтаксически. Alertmanager receivers и алерты по логам ещё необходимо настроить в целевом окружении.
-- Airflow DAG подготовлен, но в работающем Airflow не запускался. Сборка и доставка на GitHub Actions требуют проверки после публикации, а staging/production — после подключения отдельных окружений.
+- Работающие мониторинг и Airflow проверены локально. Алерты по логам и внешние каналы Alertmanager не настроены; нужны отдельные правила и получатель.
+- Облачные ресурсы, staging/production и конфигурация NetworkPolicy на CNI с её поддержкой не проверены.
 - A/B-маршрутизация реализована, но не проведён эксперимент с реальными клиентами и подтверждёнными исходами. Нет результатов реальных production-тестов, облачных CPU/GPU-инстансов и проверки безопасности развёрнутой системы.
