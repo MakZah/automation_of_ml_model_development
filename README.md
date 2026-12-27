@@ -2,7 +2,24 @@
 
 Учебный проект для предсказания дефолта по [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients). Цель 1 означает дефолт в следующем месяце. Прогноз предназначен для учебной демонстрации, а не для принятия кредитных решений.
 
+## Итоговый проект: доставка и развёртывание модели
+
+Этот репозиторий продолжает проект по разработке кредитной скоринговой модели и дополняет его учебным MLOps-циклом:
+
+| Требование | Реализация и результаты |
+|---|---|
+| Нейросеть, ONNX и оптимизация | `src/models/neural_export.py` обучает MLP, проверяет и экспортирует ONNX, создаёт INT8-версию. Сравнение качества и времени инференса — в [отчёте](docs/benchmark.md). |
+| Инфраструктура | Модули Terraform для Yandex Cloud — в `infrastructure/terraform/`; локальный S3-совместимый backend для демонстрации Terraform state — в `infrastructure/local-state/`. |
+| Контейнеры и Kubernetes | Backend, frontend и манифесты находятся в `Dockerfile` и `deployment/`. API поддерживает инференс через ONNX. |
+| CI/CD | GitHub Actions запускает тесты, валидацию и проверку безопасности, а также проверяет доставку в два временных окружения Kubernetes. [История запусков](https://github.com/MakZah/automation_of_ml_model_development/actions). |
+| Мониторинг и дрифт | Prometheus, Grafana, Loki, алерты и Evidently описаны в [инструкции](docs/delivery.md); порядок реагирования — в [runbook](docs/runbook.md). |
+| Переобучение | DAG `airflow/dags/credit_retraining.py` проверен локально на демонстрационных данных; модель-кандидат сохраняется отдельно. |
+
+Облачный кластер **не развёрнут**: Terraform-конфигурация подготовлена, а демонстрации Kubernetes и S3 выполнены локально. Проверка staging и production в CI использует временные пространства имён, а не постоянно работающие окружения. Замеры CPU/GPU выполнены на одной локальной машине и не заменяют нагрузочный тест облачных инстансов; внешняя доставка уведомлений не настроена. Подробнее — [границы проверки](docs/delivery.md#границы-проверки).
+
 ## Установка и запуск (Windows PowerShell)
+
+Для воспроизведения нужен Python 3.12. Команды запускаются из корня репозитория.
 
 ```powershell
 python -m venv .venv
@@ -24,6 +41,13 @@ uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 python -m src.monitoring.drift --sample-size 100
 ```
 
+Пример запроса к API из другого терминала PowerShell:
+
+```powershell
+$body = python scripts/make_api_example.py | Out-String
+Invoke-RestMethod -Uri http://127.0.0.1:8000/predict -Method Post -ContentType 'application/json' -Body $body
+```
+
 Интерактивная документация и примеры запроса доступны на http://127.0.0.1:8000/docs. API требует все 23 исходных признака кроме ID и целевой переменной; агрегаты создаются внутри сохранённого sklearn Pipeline. Результат содержит `default_prediction` и `default_probability`. Обучите модель перед запуском API. Для Docker после обучения выполните `./scripts/docker-run.ps1`.
 
 ## Устройство
@@ -33,7 +57,7 @@ python -m src.monitoring.drift --sample-size 100
 - `src/models/` — Pipeline, GridSearchCV и MLflow; `models/` — сохранённая модель под управлением DVC.
 - `src/api/` — FastAPI; `src/monitoring/` — PSI по LIMIT_BAL и отправка тестовых клиентов в API.
 - `tests/`, `.github/workflows/` — проверки, форматирование и CI; в CI восстанавливается полный датасет из архива и проверяется набором правил Great Expectations.
-- `dvc.yaml` — стадии prepare и train; `metrics.json` — ROC-AUC, precision, recall и F1 на тесте; `reports/` — графики и EDA.
+- `dvc.yaml` — стадии prepare, train и train_neural; `metrics.json` — ROC-AUC, precision, recall и F1 на тесте; `reports/` — графики и EDA.
 
 ## DVC и воспроизводимость
 
